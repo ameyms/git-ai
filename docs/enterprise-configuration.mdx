@@ -24,6 +24,7 @@ All options in `config.json` are optional and will fall back to default values i
 | `disable_version_checks` | `boolean` | Skip automated version checks that would otherwise run on fetch/pull/push | `false` |
 | `disable_auto_updates` | `boolean` | Keep checking for updates but never install them automatically | `false` |
 | `update_channel` | `"latest" \| "next"` | Release channel to follow (`latest` = stable, `next` = prerelease) | `"latest"` |
+| `push_actions` | `Action[]` | Commands to run after a successful `git push`. Each entry is an object with a `command` string that is executed with push context env vars. | `[]` |
 
 ## Example Configuration
 
@@ -39,9 +40,25 @@ All options in `config.json` are optional and will fall back to default values i
     ],
     "disable_version_checks": false,
     "disable_auto_updates": false,
-    "update_channel": "latest"
+    "update_channel": "latest",
+    "push_actions": [
+        {
+            "command": "echo \"Pushed $GIT_AI_PUSH_LOCAL_BRANCH to $GIT_AI_PUSH_REMOTE/$GIT_AI_PUSH_REMOTE_BRANCH\" >> ~/.git-ai/push.log"
+        }
+    ]
 }
 ```
+
+## Custom Push Actions
+
+Use `push_actions` to run your own commands after a successful `git push`. Each action runs in the repository working directory and receives the following environment variables:
+
+- `GIT_AI_PUSH_DIR`: absolute path to the repository working directory
+- `GIT_AI_PUSH_LOCAL_BRANCH`: the local branch being pushed (skipped if detached)
+- `GIT_AI_PUSH_REMOTE_BRANCH`: the remote branch target
+- `GIT_AI_PUSH_REMOTE`: the remote name being pushed to
+
+Push actions are skipped for dry runs, delete/mirror pushes, or failed pushes. Commands run through the system shell (`sh -c` on Unix, `cmd /C` on Windows), so you can use shell features to script additional behavior.
 
 ## Update Controls
 

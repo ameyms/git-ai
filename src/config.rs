@@ -12,6 +12,11 @@ use crate::git::repository::Repository;
 #[cfg(any(test, feature = "test-support"))]
 use std::sync::RwLock;
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PushAction {
+    pub command: String,
+}
+
 /// Centralized configuration for the application
 pub struct Config {
     git_path: String,
@@ -24,6 +29,7 @@ pub struct Config {
     disable_auto_updates: bool,
     update_channel: UpdateChannel,
     feature_flags: FeatureFlags,
+    push_actions: Vec<PushAction>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -76,6 +82,8 @@ struct FileConfig {
     update_channel: Option<String>,
     #[serde(default)]
     feature_flags: Option<serde_json::Value>,
+    #[serde(default)]
+    push_actions: Option<Vec<PushAction>>,
 }
 
 static CONFIG: OnceLock<Config> = OnceLock::new();
@@ -188,6 +196,10 @@ impl Config {
 
     pub fn feature_flags(&self) -> &FeatureFlags {
         &self.feature_flags
+    }
+
+    pub fn push_actions(&self) -> &[PushAction] {
+        &self.push_actions
     }
 
     /// Override feature flags for testing purposes.
@@ -303,6 +315,14 @@ fn build_config() -> Config {
     // Build feature flags from file config
     let feature_flags = build_feature_flags(&file_cfg);
 
+    let push_actions = file_cfg
+        .as_ref()
+        .and_then(|c| c.push_actions.clone())
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|action| !action.command.trim().is_empty())
+        .collect();
+
     #[cfg(any(test, feature = "test-support"))]
     {
         let mut config = Config {
@@ -316,6 +336,7 @@ fn build_config() -> Config {
             disable_auto_updates,
             update_channel,
             feature_flags,
+            push_actions,
         };
         apply_test_config_patch(&mut config);
         config
@@ -333,6 +354,7 @@ fn build_config() -> Config {
         disable_auto_updates,
         update_channel,
         feature_flags,
+        push_actions,
     }
 }
 
@@ -468,6 +490,7 @@ mod tests {
             disable_auto_updates: false,
             update_channel: UpdateChannel::Latest,
             feature_flags: FeatureFlags::default(),
+            push_actions: vec![],
         }
     }
 
